@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ideafinder.config import StaleRule
 from ideafinder.db.models import Idea, IdeaSignal, Item, Signal, Source
 from ideafinder.llm import LLM, ModelUnavailable, ServerUnreachable
+from ideafinder.pipeline.addon import addon_for
 from ideafinder.pipeline.score import Evidence
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ using only the evidence given.
   (prefer different people and specifics over general grumbling).
 - payment_note: one sentence on willingness to pay: what people pay now, say they'd pay, or that
   there's no sign of it.
-- verdict: one sentence a busy person can act on.
+- verdict: one sentence a busy person can act on. When a product shape is given, judge the
+  idea as that kind of product.
 - search_terms: 2 or 3 short phrases (2–4 words) this Persona would type into Google when the
   problem bites, in their words, e.g. "crew scheduling app", not product names."""
 
@@ -90,12 +92,14 @@ async def candidate_quotes(session: AsyncSession, idea_id: int) -> list[Quote]:
     return quotes
 
 
-def render(idea: Idea, quotes: list[Quote], e: Evidence | None) -> str:
+def render(idea: Idea, quotes: list[Quote], e: Evidence | None, addon: str | None = None) -> str:
     lines = [
         f"IDEA: {idea.title}",
         f"Problem as named: {idea.problem_statement}",
         f"Persona as named: {idea.persona}",
     ]
+    if addon:
+        lines.append(f"Product shape: {addon}")
     if e:
         lines.append(
             f"Evidence: {e.signals} Signals from {e.authors} people in {e.communities} "
@@ -113,7 +117,10 @@ async def summarize(session: AsyncSession, llm: LLM, idea: Idea, e: Evidence | N
     quotes = await candidate_quotes(session, idea.id)
     if not quotes:
         return None
-    result = await llm.json("summary", SYSTEM, render(idea, quotes, e), SCHEMA, max_tokens=700)
+    addon = await addon_for(session, idea.id)
+    result = await llm.json(
+        "summary", SYSTEM, render(idea, quotes, e, addon and addon.note), SCHEMA, max_tokens=700
+    )
     d = result.data
     picked = []
     for n in d["quotes"]:

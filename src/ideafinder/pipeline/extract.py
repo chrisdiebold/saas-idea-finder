@@ -22,7 +22,7 @@ from ideafinder.pipeline.competitors import link_products
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "extract-v1"
+PROMPT_VERSION = "extract-v2"  # v2: vendor_only; dropped for Jira
 SIGNAL_KINDS = ("pain", "request", "complaint", "payment")  # Market Signals come from launches
 MAX_ITEMS_PER_CHUNK = 12
 MAX_CHARS_PER_CHUNK = 9000
@@ -33,7 +33,10 @@ SOURCE_CONTEXT = {
     "jira_atlassian": (
         "Atlassian's public suggestion tracker. The first Item is a feature request for an "
         "Atlassian product (Jira, Confluence...); comments are from that product's customers. "
-        "A missing feature in an Atlassian product is a complaint about that product."
+        "A missing feature in an Atlassian product is a complaint about that product. A "
+        "third-party Marketplace app can add reports, fields, automation, integrations, bulk "
+        "actions and views; it can't fix bugs, speed, pricing, licensing, migrations between "
+        "Server and Cloud, or change Atlassian's own screens, editor and settings."
     ),
     "wordpress": "WordPress.org plugin support forums and reviews, written by website owners.",
     "stackexchange": "Stack Exchange, a Q&A network; questions ask for help or recommendations.",
@@ -87,6 +90,12 @@ For each Signal:
 - quote: an exact excerpt from the Item, at most 200 characters, that shows the problem.
 - workaround: what they do today instead, if they say; otherwise null.
 - products: names of existing products mentioned in connection with the problem (may be empty).
+- vendor_only: whether only the maker of the product the problem happens in could fix it. Ask:
+  could a separate app, add-on or integration solve it in its own report, view, panel,
+  calculation or automation? If so, false, even when the obvious fix is for the maker to build
+  it, and always false when someone mentions an add-on that helps. True only for bugs, slowness,
+  outages, pricing or licensing, and changing how the product's existing screens, editor or
+  settings look and behave.
 """
 
 OUTPUT_SCHEMA: dict[str, Any] = {
@@ -105,6 +114,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "quote": {"type": "string"},
                     "workaround": {"type": ["string", "null"]},
                     "products": {"type": "array", "items": {"type": "string"}},
+                    "vendor_only": {"type": "boolean"},
                 },
                 "required": [
                     "item",
@@ -115,6 +125,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "quote",
                     "workaround",
                     "products",
+                    "vendor_only",
                 ],
                 "additionalProperties": False,
             },
@@ -203,6 +214,11 @@ ABOUT_THE_AUTHOR = re.compile(
 )
 
 
+# Sources where people ask a vendor to change its own product. A problem only that vendor can fix
+# is no opening for anyone else, so those Signals are dropped (an add-on can't fix Jira's bugs).
+VENDOR_ONLY_DROPPED = {"jira_atlassian"}
+
+
 def parse_output(chunk: Chunk, data: dict[str, Any]) -> list[ParsedSignal]:
     """Validate the model's answer against the chunk; drop Signals that don't hold up."""
     parsed = []
@@ -217,6 +233,9 @@ def parse_output(chunk: Chunk, data: dict[str, Any]) -> list[ParsedSignal]:
             log.info(
                 "dropped a Signal about the author, not a problem: %s", raw["problem_statement"]
             )
+            continue
+        if raw.get("vendor_only") and chunk.source_key in VENDOR_ONLY_DROPPED:
+            log.info("dropped a Signal only the vendor could fix: %s", raw["problem_statement"])
             continue
         item = chunk.items[number - 1]
         quote = (raw.get("quote") or "").strip()

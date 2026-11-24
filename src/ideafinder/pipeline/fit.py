@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ideafinder.db.models import FitProfile, Idea, IdeaSignal, Signal
 from ideafinder.llm import LLM
+from ideafinder.pipeline.addon import addon_for
 
 PROFILE_ID = 1
 QUOTES_FOR_CHECK = 5
@@ -91,7 +92,8 @@ experienced by a kind of person (the Persona); no product has been chosen yet.
 Answer:
 - deal_breakers: the founder's Deal-breakers that ANY reasonable software product for this problem
   would break, copied word for word from the list. Only list one when it clearly applies; if a
-  product could avoid it, it doesn't apply. Usually this is empty.
+  product could avoid it, it doesn't apply. Usually this is empty. When a product shape is
+  given, only products of that shape count.
 - fit: 0.0–1.0, how well the idea matches the founder's Preferences (skills, price range, sales
   model, industries, whether the revenue goal is reachable). 0.5 when you can't tell.
 - b2b: true if the people who have the problem would pay as a business (including sole traders).
@@ -124,12 +126,13 @@ async def _quotes(session: AsyncSession, idea_id: int, limit: int) -> list[str]:
     return [q for q in rows.all() if q]
 
 
-def render(idea: Idea, profile: FitProfile, quotes: list[str]) -> str:
+def render(idea: Idea, profile: FitProfile, quotes: list[str], addon: str | None = None) -> str:
     deal_breakers = "\n".join(f"- {d}" for d in profile.deal_breakers) or "- none"
     evidence = "\n".join(f'- "{q[:300]}"' for q in quotes) or "- none"
+    shape = f"Product shape: {addon}\n" if addon else ""
     return (
         f"IDEA: {idea.title}\nProblem: {idea.problem_statement}\nPersona: {idea.persona}\n"
-        f"Evidence quotes:\n{evidence}\n\nFIT PROFILE\n{profile_as_text(profile)}\n"
+        f"{shape}Evidence quotes:\n{evidence}\n\nFIT PROFILE\n{profile_as_text(profile)}\n"
         f"Deal-breakers:\n{deal_breakers}"
     )
 
@@ -150,8 +153,13 @@ def clean(data: dict[str, Any], profile: FitProfile) -> dict[str, Any]:
 async def check(session: AsyncSession, llm: LLM, idea: Idea, profile: FitProfile) -> dict:
     """Run the Fit check and store the result on the Idea (not committed)."""
     quotes = await _quotes(session, idea.id, QUOTES_FOR_CHECK)
+    addon = await addon_for(session, idea.id)
     result = await llm.json(
-        "fit_check", SYSTEM, render(idea, profile, quotes), SCHEMA, max_tokens=600
+        "fit_check",
+        SYSTEM,
+        render(idea, profile, quotes, addon and addon.note),
+        SCHEMA,
+        max_tokens=600,
     )
     idea.fit = clean(result.data, profile)
     idea.fit_version = profile.version

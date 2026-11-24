@@ -35,6 +35,7 @@ from ideafinder.db.models import (
     SignalCompetitor,
     Source,
 )
+from ideafinder.pipeline.addon import addon_for
 from ideafinder.pipeline.competitors import find_or_create
 from ideafinder.pipeline.industry import us_businesses
 from ideafinder.pipeline.score import Evidence
@@ -182,6 +183,13 @@ async def idea_communities(session: AsyncSession, idea_id: int) -> list[tuple[st
 
 
 INSTRUCTIONS = """\
+Write the whole Briefing about that app. Competitors are the existing Marketplace apps for this
+problem (with their Marketplace pricing and install counts where shown) and whether Atlassian
+has it on its public roadmap. Reach starts with the Marketplace listing. Build covers what the
+app platform's APIs allow, and says plainly if they can't do what the MVP needs."""
+
+
+INSTRUCTIONS = """\
 ## Instructions
 
 You are writing a Briefing for a solo founder deciding whether to build software for the problem
@@ -301,6 +309,10 @@ async def build_prompt(
 
     lines += ["", "## Where the evidence came from", ""]
     lines += [f"- {src}: {name} ({n} Signals)" for src, name, n in communities] or ["- nowhere yet"]
+
+    addon = await addon_for(session, idea.id)
+    if addon:
+        lines += ["", "## Product shape", "", addon.note, "", addon.briefing]
 
     lines += ["", "## The founder", ""]
     if profile:

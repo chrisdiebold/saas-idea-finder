@@ -296,6 +296,12 @@ pg_restore --clean --if-exists --dbname ideafinder backups/ideafinder-YYYYMMDD-H
   original text, and every Signal links to its post, so check the evidence before acting.
 - **Clustering thresholds were tuned on Jira text** and may need adjusting as other Sources'
   Signals arrive.
+- **Jira is treated as a source of Marketplace app ideas.** A Jira request only becomes a Signal
+  if a third-party app could solve it; bugs, speed, pricing, licensing and changes to
+  Atlassian's own screens and settings are dropped. When most of an Idea's evidence is from
+  Jira, its Summary, Fit check and Briefing judge it as an Atlassian Marketplace app, never a
+  Jira replacement. The filter leans strict: some app-shaped requests lose most of their
+  Signals. Posts extracted before this change keep their Signals.
 - **Some Sources have no history** (Zapier keeps its latest 100 topics; WordPress.org its latest
   30 reviews), so they only keep up if the daily run happens regularly.
 - **Canny and UserVoice boards show no dates**, so those ideas are dated when first collected.

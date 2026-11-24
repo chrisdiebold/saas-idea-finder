@@ -105,3 +105,25 @@ def test_signals_about_the_author_rather_than_a_problem_are_dropped():
     ]
     kept = parse_output(chunk, {"signals": [signal(s) for s in about_people + problems]})
     assert [s.problem_statement for s in kept] == problems
+
+
+def test_problems_only_the_vendor_could_fix_are_dropped_for_jira_only():
+    def signal(statement: str, vendor_only: bool) -> dict:
+        return {
+            "item": 1, "kind": "complaint", "problem_statement": statement, "persona": "admin",
+            "intensity": 3, "quote": "", "workaround": None, "products": ["Jira"],
+            "vendor_only": vendor_only,
+        }  # fmt: skip
+
+    data = {
+        "signals": [
+            signal("Keyboard shortcuts in the issue view don't work.", True),
+            signal("Time can't be logged by type of work.", False),
+        ]
+    }
+    jira = Chunk("jira_atlassian", None, [item(10, "text")])
+    hn = Chunk("hackernews", None, [item(10, "text")])
+    assert [s.problem_statement for s in parse_output(jira, data)] == [
+        "Time can't be logged by type of work."
+    ]
+    assert len(parse_output(hn, data)) == 2  # elsewhere it's still a complaint about a Competitor

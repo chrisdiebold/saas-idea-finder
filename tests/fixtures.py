@@ -123,21 +123,23 @@ class EvidenceBuilder:
     def __init__(self, session):
         self.session = session
         self.n = 0
-        self.source_id = None
-        self.communities: dict[str, int] = {}
+        self.source_id = None  # the most recently used Source
+        self.sources: dict[str, int] = {}
+        self.communities: dict[tuple[str, str], int] = {}
 
-    async def _community(self, name: str) -> int:
-        if self.source_id is None:
-            source = Source(key="hackernews", name="HN", phase=1, enabled=True)
-            self.session.add(source)
+    async def _community(self, name: str, source: str = "hackernews") -> int:
+        if source not in self.sources:
+            row = Source(key=source, name=source, phase=1, enabled=True)
+            self.session.add(row)
             await self.session.flush()
-            self.source_id = source.id
-        if name not in self.communities:
+            self.sources[source] = row.id
+        self.source_id = self.sources[source]
+        if (source, name) not in self.communities:
             community = Community(source_id=self.source_id, external_ref=name, name=name)
             self.session.add(community)
             await self.session.flush()
-            self.communities[name] = community.id
-        return self.communities[name]
+            self.communities[(source, name)] = community.id
+        return self.communities[(source, name)]
 
     async def item(
         self,
@@ -147,11 +149,12 @@ class EvidenceBuilder:
         created_at: datetime | None = None,
         prefilter: str = "keep",
         votes: int | None = None,
+        source: str = "hackernews",
     ) -> Item:
         self.n += 1
         item = Item(
             source_id=None,
-            community_id=await self._community(community),
+            community_id=await self._community(community, source),
             external_id=str(self.n),
             thread_external_id=thread,
             kind="comment",
@@ -178,8 +181,9 @@ class EvidenceBuilder:
         thread: str | None = None,
         created_at: datetime | None = None,
         intensity: int = 3,
+        source: str = "hackernews",
     ) -> int:
-        item = await self.item(author, community, thread, created_at)
+        item = await self.item(author, community, thread, created_at, source=source)
         signal = Signal(
             item_id=item.id,
             kind=kind,
