@@ -29,7 +29,7 @@ Ranking is part of the daily run; the button below queues one now (it waits if t
       {% for idea, p in confident %}
       <li>
         <input type="checkbox" name="ids" value="{{ idea.id }}" id="c{{ idea.id }}" checked>
-        <label for="c{{ idea.id }}" class="tick-title">{{ idea.title }}</label>
+        <label for="c{{ idea.id }}" class="tick-title">{{ idea.title }} {{ m.num(idea) }}</label>
         <span class="tick-call">{{ m.outcome(p) }}</span>
         <span class="tick-why muted small">{{ p.rationale }} <a href="/ideas/{{ idea.id }}">Open</a></span>
       </li>
@@ -47,6 +47,7 @@ Ranking is part of the daily run; the button below queues one now (it waits if t
   <article class="entry" data-idea="{{ idea.id }}" tabindex="-1">
     <header>
       <a class="entry-title" href="/ideas/{{ idea.id }}" data-key="o">{{ idea.title }}</a>
+      {{ m.num(idea) }}
       {% if idea.resurfaced_at %}<span class="tag new">Resurfaced</span>
       {% elif idea.published_at and idea.published_at >= new_since %}<span class="tag new">New</span>{% endif %}
       {% if idea.score is not none %}<span class="score" title="Score out of 100">{{ idea.score | round | int }}</span>{% endif %}

@@ -65,6 +65,10 @@
 </datalist>
 {%- endmacro %}
 
+{% macro num(idea) -%}
+<span class="idea-num" title="Idea number, as used by the ideafinder commands and Briefings">#{{ idea.id }}</span>
+{%- endmacro %}
+
 {% macro counts(idea) -%}
 {% set e = (idea.score_breakdown or {}).get("evidence", {}) %}
 {% if e %}{{ e.authors }} {{ "person" if e.authors == 1 else "people" }} in {{ e.communities }} {{ "community" if e.communities == 1 else "communities" }}{% endif %}

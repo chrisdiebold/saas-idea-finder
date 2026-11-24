@@ -10,7 +10,7 @@
   {% elif idea.state in list_paths %}<a href="{{ list_paths[idea.state] }}">{{ STATE_LABELS[idea.state] }}</a>
   {% else %}Incubating: not enough evidence for the Inbox yet{% endif %}
 </p>
-<h1>{{ idea.title }}</h1>
+<h1>{{ idea.title }} {{ m.num(idea) }}</h1>
 <p class="persona">For {{ idea.summary.persona if idea.summary else idea.persona }}.
   {% if idea.seeded %}<span class="tag">Added by you</span>{% endif %}
   {% if idea.state == "archived" %}<span class="tag aside">Archived: {{ REASON_LABELS.get(idea.archive_reason, idea.archive_reason) }}</span>{% endif %}

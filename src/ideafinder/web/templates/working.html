@@ -53,6 +53,7 @@
   <li>
     <div class="wl-head">
       <a class="entry-title" href="/ideas/{{ idea.id }}/validation">{{ idea.title }}</a>
+      {{ m.num(idea) }}
       <span class="stage stage-{{ w.stage }}">{{ stage_labels[w.stage] }}</span>
       <span class="clock {% if left < 0 %}over{% elif left < 3 %}soon{% endif %}">
         {% if left < 0 %}over by {{ -left }} day{{ "s" if -left != 1 }}{% else %}{{ left }} day{{ "s" if left != 1 }} left{% endif %}
@@ -78,7 +79,7 @@
 <ul class="rows">
   {% for idea, w in paused %}
   <li>
-    <a href="/ideas/{{ idea.id }}/validation"><strong>{{ idea.title }}</strong></a>
+    <span><a href="/ideas/{{ idea.id }}/validation"><strong>{{ idea.title }}</strong></a> {{ m.num(idea) }}</span>
     <span class="muted small">paused in {{ stage_labels[w.paused_from or "researching"] | lower }}</span>
     <form method="post" action="/ideas/{{ idea.id }}/stage" style="margin:0"><input type="hidden" name="action" value="resume">
       <input type="hidden" name="back" value="/working"><button class="quiet">Resume</button></form>

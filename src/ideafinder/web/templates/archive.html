@@ -28,7 +28,7 @@ low willingness to pay or too big to build come back to the Inbox if the evidenc
 <ul class="rows">
   {% for idea in ideas %}
   <li>
-    <a href="/ideas/{{ idea.id }}"><strong>{{ idea.title }}</strong></a>
+    <span><a href="/ideas/{{ idea.id }}"><strong>{{ idea.title }}</strong></a> {{ m.num(idea) }}</span>
     <span class="tag aside">{{ REASON_LABELS.get(idea.archive_reason, idea.archive_reason) }}</span>
     <form method="post" action="/ideas/{{ idea.id }}/review" style="margin:0">
       <input type="hidden" name="to" value="restore">

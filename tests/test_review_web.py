@@ -62,6 +62,7 @@ async def test_inbox_groups_clear_calls_and_shows_evidence(client, session, evid
     assert "Unsure" in judge and "We lose a day a week" in judge
     assert "Archive as too competitive" in judge and "50% sure" in judge
     assert "<kbd>y</kbd>" in judge
+    assert f">#{sure.id}</span>" in clear and f">#{unsure.id}</span>" in judge  # Idea numbers
     assert (await client.get("/")).headers["location"] == "/inbox"
     assert '>Inbox<span class="count">2<' in page
     del unsure
@@ -97,13 +98,14 @@ async def test_review_form_and_errors_come_back_as_messages(client, session, evi
     review = await session.scalar(select(IdeaReview).where(IdeaReview.action == "to_archive"))
     assert review.overrode_proposal is True  # the proposal was "working"
     archive = (await client.get("/archive?reason=too_big_to_build")).text
-    assert "X" in archive and "Restore" in archive
+    assert "X" in archive and "Restore" in archive and f">#{idea.id}</span>" in archive
 
 
 async def test_idea_page_shows_summary_score_and_evidence(client, session, evidence):
     idea = await inbox_idea(session, evidence, "Detail", 0.5)
     page = (await client.get(f"/ideas/{idea.id}")).text
     assert "Promising." in page and "Score 60 of 100" in page
+    assert 'Detail <span class="idea-num"' in page and f">#{idea.id}</span></h1>" in page
     assert page.count('name="signal_ids"') == 5
     assert "Split ticked Signals into a new Idea" in page
     r = await client.post(f"/ideas/{idea.id}/notes", data={"notes": "Call Ann"})

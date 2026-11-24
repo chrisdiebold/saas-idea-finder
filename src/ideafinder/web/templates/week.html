@@ -24,12 +24,12 @@
   <h2 id="you-h">Needs you</h2>
   <ul class="pinned">
     {% for idea, w, ends in expiring %}
-    <li><a href="/ideas/{{ idea.id }}/validation">{{ idea.title }}</a>:
+    <li><a href="/ideas/{{ idea.id }}/validation">{{ idea.title }}</a> {{ m.num(idea) }}:
       {{ stage_labels[w.stage] | lower }}
       {% if ends <= now %}<strong class="bad">time limit reached {{ ends.strftime("%-d %b") }}</strong>{% else %}time limit ends {{ ends.strftime("%A %-d %b") }}{% endif %}.</li>
     {% endfor %}
     {% for d, idea in kills %}
-    <li><a href="/working">{{ idea.title }}</a> met its Kill criteria. Confirm archiving on the Working List.</li>
+    <li><a href="/working">{{ idea.title }}</a> {{ m.num(idea) }} met its Kill criteria. Confirm archiving on the Working List.</li>
     {% endfor %}
     {% if awaiting_replies %}
     <li>{{ awaiting_replies | length }} Lead{{ "s" if awaiting_replies | length != 1 }} contacted and waiting: log any replies.
@@ -44,15 +44,15 @@
     <h2>New in the Inbox</h2>
     {% if new_inbox or resurfaced %}
     <ul>
-      {% for idea in resurfaced %}<li><span class="tag new">Resurfaced</span> <a href="/ideas/{{ idea.id }}">{{ idea.title }}</a></li>{% endfor %}
-      {% for idea in new_inbox %}<li><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a> <span class="small muted">{{ m.counts(idea) }}</span></li>{% endfor %}
+      {% for idea in resurfaced %}<li><span class="tag new">Resurfaced</span> <a href="/ideas/{{ idea.id }}">{{ idea.title }}</a> {{ m.num(idea) }}</li>{% endfor %}
+      {% for idea in new_inbox %}<li><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a> {{ m.num(idea) }} <span class="small muted">{{ m.counts(idea) }}</span></li>{% endfor %}
     </ul>
     {% else %}<p class="muted">Nothing new reached the Inbox.</p>{% endif %}
 
     <h2>Archived automatically: outside fit</h2>
     {% if outside_fit %}
     <p class="small muted">{{ outside_fit | length }} broke a Deal-breaker in your <a href="/settings">Fit profile</a>.</p>
-    <ul>{% for idea, note in outside_fit %}<li><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a><br><small class="muted">{{ note }}</small></li>{% endfor %}</ul>
+    <ul>{% for idea, note in outside_fit %}<li><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a> {{ m.num(idea) }}<br><small class="muted">{{ note }}</small></li>{% endfor %}</ul>
     {% else %}<p class="muted">None.</p>{% endif %}
   </section>
 
@@ -61,13 +61,13 @@
     {% if movers %}
     <ul>{% for r in movers %}{% set d = r.score - r.before %}
       <li><span class="delta {{ 'up' if d > 0 else 'down' }}">{{ "%+d" | format(d | round | int) }}</span>
-        <a href="/ideas/{{ r.id }}">{{ r.title }}</a> <span class="small muted">now {{ r.score | round | int }}</span></li>
+        <a href="/ideas/{{ r.id }}">{{ r.title }}</a> {{ m.num(r) }} <span class="small muted">now {{ r.score | round | int }}</span></li>
     {% endfor %}</ul>
     {% else %}<p class="muted">Score changes show once there are weekly snapshots to compare with.</p>{% endif %}
 
     <h2>Briefings gone Stale</h2>
     {% if stale %}
-    <ul>{% for b, idea in stale %}<li><a href="/ideas/{{ idea.id }}/briefing">{{ idea.title }}</a> <span class="small muted">gained a lot of evidence since version {{ b.version }}</span></li>{% endfor %}</ul>
+    <ul>{% for b, idea in stale %}<li><a href="/ideas/{{ idea.id }}/briefing">{{ idea.title }}</a> {{ m.num(idea) }} <span class="small muted">gained a lot of evidence since version {{ b.version }}</span></li>{% endfor %}</ul>
     {% else %}<p class="muted">None.</p>{% endif %}
   </section>
 </div>

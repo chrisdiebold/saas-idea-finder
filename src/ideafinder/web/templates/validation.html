@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Validation: {{ idea.title }} · Idea Finder{% endblock %}
 {% block head %}{% include "_ideas_css.html" %}{% include "_validation_css.html" %}{% endblock %}
 {% block content %}
 <p class="small muted"><a href="/working">Working List</a><span aria-hidden="true">&ensp;/&ensp;</span><a href="/ideas/{{ idea.id }}">Idea and evidence</a></p>
-<h1>{{ idea.title }}</h1>
+<h1>{{ idea.title }} {{ m.num(idea) }}</h1>
 <p class="persona">For {{ idea.persona }}.</p>
 
 {# Stage track: a real sequence, so it's drawn as one. #}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}Briefing: {{ idea.title }} · Idea Finder{% endblock %}
 {% block head %}
 {% include "_ideas_css.html" %}
@@ -29,7 +30,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<p class="small muted"><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a></p>
+<p class="small muted"><a href="/ideas/{{ idea.id }}">{{ idea.title }}</a> {{ m.num(idea) }}</p>
 <h1>Briefing</h1>
 
 {% if parsed %}
