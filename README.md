@@ -24,6 +24,9 @@ which to pursue and validate. Runs entirely on your Mac.
 
 ## Daily use
 
+The `Makefile` wraps the common commands: `make run` starts everything, `make setup` does first-time
+setup, and `make` on its own lists the rest.
+
 ```sh
 uv run ideafinder up      # web app on http://127.0.0.1:8765 plus both workers; Ctrl+C to stop
 uv run ideafinder collect # collect new Items now (the first run backfills 12 months)
