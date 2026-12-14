@@ -196,6 +196,24 @@ async def test_rank_publishes_fitting_ideas_and_archives_deal_breakers(
 
 
 @pytest.mark.db
+async def test_a_failed_fit_check_skips_that_idea_and_publishes_the_rest(
+    session, llm, fake, evidence, config
+):
+    await profile(session)
+    first = await evidence.idea(await publishable(evidence, tag="f"), title="First")
+    second = await evidence.idea(await publishable(evidence, tag="s"), title="Second")
+    fake.fail("fit_check")
+    fake.answer("fit_check", **FIT_OK)
+    fake.answer("propose_decision", **PROPOSE_WORKING)
+
+    report = await rank(session, llm, config, now=NOW)
+
+    assert (report.publish.published, report.publish.fit_failed) == ([second.id], 1)
+    await session.refresh(first)
+    assert first.state == "incubating"  # tried again next run
+
+
+@pytest.mark.db
 async def test_without_a_profile_ideas_publish_unchecked(session, llm, fake, evidence, config):
     idea = await evidence.idea(await publishable(evidence))
     fake.answer("propose_decision", **PROPOSE_WORKING)

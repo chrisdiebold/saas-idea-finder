@@ -161,12 +161,12 @@ async def propose_missing(
     report = ProposeReport()
     for idea in ideas:
         try:
-            await propose(session, llm, idea, profile)
+            async with session.begin_nested():  # a failure undoes only this Idea's changes
+                await propose(session, llm, idea, profile)
         except ServerUnreachable:
             raise
         except ModelUnavailable as exc:
             log.warning("couldn't propose a decision for Idea %d: %s", idea.id, exc)
-            await session.rollback()
             report.failed += 1
             continue
         await session.commit()

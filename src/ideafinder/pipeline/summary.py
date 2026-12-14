@@ -185,12 +185,12 @@ async def summarize_pending(
         if not needs_summary(idea, e, rule):
             continue
         try:
-            written = await summarize(session, llm, idea, e)
+            async with session.begin_nested():  # a failure undoes only this Idea's changes
+                written = await summarize(session, llm, idea, e)
         except ServerUnreachable:
             raise
         except ModelUnavailable as exc:
             log.warning("couldn't summarise Idea %d: %s", idea.id, exc)
-            await session.rollback()
             report.failed += 1
             continue
         await session.commit()

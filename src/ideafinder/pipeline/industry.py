@@ -147,11 +147,11 @@ async def map_industries(session: AsyncSession, llm: LLM) -> int:
     mapped = 0
     for idea in ideas:
         try:
-            await map_industry(session, llm, idea)
+            async with session.begin_nested():  # a failure undoes only this Idea's changes
+                await map_industry(session, llm, idea)
         except ServerUnreachable:
             raise
         except ModelUnavailable:
-            await session.rollback()
             continue
         await session.commit()
         mapped += 1

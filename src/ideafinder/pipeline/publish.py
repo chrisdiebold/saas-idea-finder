@@ -113,13 +113,13 @@ async def publish_ready(
     for idea in ideas:
         if fit.needs_check(idea, profile):
             try:
-                await fit.check(session, llm, idea, profile)
+                async with session.begin_nested():  # a failure undoes only this Idea's changes
+                    await fit.check(session, llm, idea, profile)
             except ServerUnreachable:
                 raise
             except ModelUnavailable as exc:
                 # Don't publish without knowing about Deal-breakers; try again next run.
                 log.warning("Fit check failed for Idea %d: %s", idea.id, exc)
-                await session.rollback()
                 report.fit_failed += 1
                 continue
         e = evidence[idea.id]

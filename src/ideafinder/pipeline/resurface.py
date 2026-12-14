@@ -110,12 +110,12 @@ async def refit(
         if not fit.needs_check(idea, profile):
             continue
         try:
-            result = await fit.check(session, llm, idea, profile)
+            async with session.begin_nested():  # a failure undoes only this Idea's changes
+                result = await fit.check(session, llm, idea, profile)
         except ServerUnreachable:
             raise
         except ModelUnavailable as exc:
             log.warning("Fit check failed for Idea %d: %s", idea.id, exc)
-            await session.rollback()
             report.failed += 1
             continue
         report.checked += 1

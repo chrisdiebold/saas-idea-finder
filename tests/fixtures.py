@@ -89,7 +89,10 @@ class FakeModel:
         task = body["response_format"]["json_schema"]["name"]
         self.prompts[task].append(body["messages"][1]["content"])
         if self.answers[task]:
-            answer = json.dumps(self.answers[task].pop(0))
+            queued = self.answers[task].pop(0)
+            if queued is None:  # see fail()
+                return httpx2.Response(400, json={"error": "Model unloaded."})
+            answer = json.dumps(queued)
         elif task in DEFAULT_ANSWERS:
             answer = json.dumps(DEFAULT_ANSWERS[task])
         else:
@@ -100,6 +103,10 @@ class FakeModel:
 
     def answer(self, task: str, **data):
         self.answers[task].append(data)
+
+    def fail(self, task: str):
+        """The next call for this task gets an error, as when LM Studio unloads the model."""
+        self.answers[task].append(None)
 
     def name(self, title: str, problem: str, persona: str, problem_vector: np.ndarray):
         self.answer("name_idea", title=title, problem_statement=problem, persona=persona)

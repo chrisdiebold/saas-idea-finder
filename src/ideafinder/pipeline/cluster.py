@@ -338,12 +338,12 @@ async def form_ideas(session: AsyncSession, llm: LLM, rules: ClusteringRules) ->
     report.groups = len(groups)
     for group in groups:
         try:
-            idea = await create_idea(session, llm, group.members, group.similarities, rules)
+            async with session.begin_nested():  # a failure undoes only this group's changes
+                idea = await create_idea(session, llm, group.members, group.similarities, rules)
         except ServerUnreachable:
             raise
         except ModelUnavailable as exc:
             # Leave the group in the pool; the next run will try again.
-            await session.rollback()
             report.failed += 1
             log.warning("couldn't name a group of %d Signals: %s", len(group.members), exc)
             continue
