@@ -11,7 +11,8 @@ that several people described in their own words. Keys: <kbd>j</kbd><kbd>k</kbd>
 <kbd>o</kbd> to open.</p>
 {% else %}
 <p class="lede">Nothing waiting. An Idea arrives here once at least {{ publish.min_authors }} different
-people in at least {{ publish.min_communities }} communities describe the same problem.
+people in at least {{ publish.min_communities }} communities (or {{ publish.min_authors_single_community }} in one)
+describe the same problem.
 {% if incubating %}{{ incubating }} {{ "Idea is" if incubating == 1 else "Ideas are" }} still gathering evidence{% if closest %};
 the closest has {{ closest.people }} {{ "person" if closest.people == 1 else "people" }} in {{ closest.communities }} {{ "community" if closest.communities == 1 else "communities" }}{% endif %}.{% endif %}
 Ranking is part of the daily run; the button below queues one now (it waits if the worker is busy).</p>

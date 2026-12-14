@@ -22,6 +22,7 @@ def test_repo_config_loads(repo_config_dir):
         "bluesky",
     ]
     assert config.scoring.publish.min_authors == 5
+    assert config.scoring.publish.min_authors_single_community == 10
     assert config.models.tasks["briefing"].provider == "manual"
 
 

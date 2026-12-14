@@ -87,11 +87,20 @@ def test_score_is_0_to_100_with_a_breakdown(config):
 
 
 def test_publish_threshold():
-    rules = PublishThreshold(min_authors=5, min_communities=2, require_pain_or_request=True)
+    rules = PublishThreshold(
+        min_authors=5,
+        min_communities=2,
+        min_authors_single_community=10,
+        require_pain_or_request=True,
+    )
     assert meets_threshold(evidence_of(authors=5, communities=2), rules)
     assert not meets_threshold(evidence_of(authors=4), rules)
     assert not meets_threshold(evidence_of(communities=1), rules)
     assert not meets_threshold(evidence_of(pains_or_requests=0), rules)
+    # Many Authors in one Community is enough on its own, but still needs a Pain or Request.
+    assert meets_threshold(evidence_of(authors=10, communities=1), rules)
+    assert not meets_threshold(evidence_of(authors=9, communities=1), rules)
+    assert not meets_threshold(evidence_of(authors=10, communities=1, pains_or_requests=0), rules)
 
 
 def test_fit_check_ignores_invented_deal_breakers_and_clamps():

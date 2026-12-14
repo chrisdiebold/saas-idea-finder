@@ -87,6 +87,7 @@ class ScoringWeights(_Strict):
 class PublishThreshold(_Strict):
     min_authors: int = Field(ge=1)
     min_communities: int = Field(ge=1)
+    min_authors_single_community: int = Field(ge=1)
     require_pain_or_request: bool
 
 

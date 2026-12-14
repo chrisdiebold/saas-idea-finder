@@ -48,7 +48,7 @@ in the last 3 months, 6 said they'd pay, and the existing tools get these compla
 ```
  Sources ──collect──▶ Items ──extract (AI)──▶ Signals ──cluster──▶ Incubating Ideas
                                                                         │
-                                       enough people, in 2+ communities │ (publish)
+                             5+ people in 2+ communities, or 10+ in one │ (publish)
                                                                         ▼
             ┌────────────── Archive ◀──── you decide ◀──────────────  INBOX
             │  (resurfaces if the evidence grows,         │   (Summary + Proposed decision)
@@ -59,7 +59,8 @@ in the last 3 months, 6 said they'd pay, and the existing tools get these compla
 ```
 
 - An Idea reaches the **Inbox** when at least **5 different people** across at least
-  **2 communities** described it, including at least one pain or request. Until then it's
+  **2 communities** described it, or at least **10 different people** in a single community,
+  including at least one pain or request. Until then it's
   *Incubating* and you don't see it (except through `ideafinder ideas list`).
 - Before publishing, it's checked against your Fit profile. Breaking a Deal-breaker archives it
   automatically as *outside fit* (you'll see these on This Week).
@@ -287,7 +288,7 @@ pg_restore --clean --if-exists --dbname ideafinder backups/ideafinder-YYYYMMDD-H
 ## Known limits (as of this version)
 
 - **Early on, the Inbox may stay empty.** Ideas need evidence from at least 5 people in at least
-  2 communities, so the Inbox fills only as several Sources get extracted. Extraction takes turns
+  2 communities (or 10 in one), so the Inbox fills only as several Sources get extracted. Extraction takes turns
   between Sources so no single backlog holds up the rest; to work through particular Sources
   first, use `ideafinder extract --source KEY` or `--skip-source KEY`. The Inbox's **Run ranking
   now** button only queues a run: if the worker is busy extracting, it starts after that.

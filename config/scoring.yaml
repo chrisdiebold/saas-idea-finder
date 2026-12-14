@@ -15,6 +15,9 @@ thread_cap: 5   # max Signals one Thread contributes to an Idea's volume
 publish:        # when an Incubating Idea reaches the Inbox
   min_authors: 5
   min_communities: 2
+  # ...or this many Authors in fewer Communities. Hacker News is one Community, and most Jira
+  # Ideas stay in one project, so without this their strongest Ideas never publish.
+  min_authors_single_community: 10
   require_pain_or_request: true
 
 resurface:      # when an archived Idea returns to the Inbox (evidence-based Archive reasons only)

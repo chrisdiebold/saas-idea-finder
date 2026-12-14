@@ -1,7 +1,8 @@
 """Publishing (PLAN.md §3 step 8) and the shared bookkeeping for state changes.
 
 An Incubating Idea reaches the Inbox once it has enough distinct Authors across enough
-Communities, with at least one Pain or Request Signal (config/scoring.yaml `publish`). It is
+Communities, or many more Authors in fewer Communities, with at least one Pain or Request Signal
+(config/scoring.yaml `publish`). It is
 Fit-checked first: breaking a Deal-breaker archives it as "outside fit" instead, with no
 Proposed decision. Seeded Ideas are exempt from the Fit check.
 """
@@ -81,11 +82,9 @@ async def archive_outside_fit(session: AsyncSession, idea: Idea, evidence: Evide
 
 
 def meets_threshold(e: Evidence, rules: PublishThreshold) -> bool:
-    return (
-        e.authors >= rules.min_authors
-        and e.communities >= rules.min_communities
-        and (e.pains_or_requests > 0 or not rules.require_pain_or_request)
-    )
+    spread = e.authors >= rules.min_authors and e.communities >= rules.min_communities
+    crowd = e.authors >= rules.min_authors_single_community
+    return (spread or crowd) and (e.pains_or_requests > 0 or not rules.require_pain_or_request)
 
 
 @dataclass

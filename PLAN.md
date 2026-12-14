@@ -204,8 +204,8 @@ sleep delays collection): Postgres, the `collect` queue and the web app move to 
    - **Competitive gap:** Complaint Signals relative to the number of Competitors
    - **Fit:** from Preferences
    - **Solo-buildable:** the local model's estimate of an MVP in 4–6 weeks for one developer with your skills
-8. **Publish.** An Incubating Idea moves to the Inbox when it has ≥ 5 distinct Authors, across ≥ 2 Communities,
-   with at least one Pain or Request Signal (all configurable).
+8. **Publish.** An Incubating Idea moves to the Inbox when it has ≥ 5 distinct Authors across ≥ 2 Communities,
+   or ≥ 10 distinct Authors in a single Community, with at least one Pain or Request Signal (all configurable).
 9. **Proposed decision** (local model). Each published Idea gets a suggested Review outcome (Working List, or
    Archive with a reason), a one-line rationale, and a confidence. **It is never applied without you.**
 10. **Resurface.** An archived Idea returns to the Inbox as Resurfaced when its evidence changes significantly
