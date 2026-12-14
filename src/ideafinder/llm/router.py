@@ -1,5 +1,6 @@
 """One interface for every model task; config decides which provider and model serve each."""
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass
@@ -10,6 +11,9 @@ import httpx2
 from ideafinder.config import ModelsConfig, TaskName
 
 REQUEST_TIMEOUT = 600.0  # long prompts on a local model can take minutes
+# Seconds to wait before each retry when the server drops a request mid-way (LM Studio
+# occasionally does under load). A refused connection or a timeout isn't retried.
+RETRY_DELAYS = (2.0, 10.0)
 
 
 class ModelUnavailable(Exception):
@@ -61,12 +65,18 @@ class LLM:
         return base.rstrip("/")
 
     async def _post(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
-        try:
-            response = await self._client.post(url, json=payload)
-        except httpx2.TransportError as exc:
-            raise ServerUnreachable(
-                f"can't reach the model server at {url} ({exc}). Start it with: lms server start"
-            ) from exc
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                response = await self._client.post(url, json=payload)
+                break
+            except httpx2.TransportError as exc:
+                final = isinstance(exc, httpx2.ConnectError | httpx2.TimeoutException)
+                if final or delay is None:
+                    raise ServerUnreachable(
+                        f"can't reach the model server at {url} ({exc}). "
+                        "Start it with: lms server start"
+                    ) from exc
+                await asyncio.sleep(delay)
         if response.status_code >= 400:
             raise ModelUnavailable(
                 f"model server returned {response.status_code}: {response.text[:300]}"

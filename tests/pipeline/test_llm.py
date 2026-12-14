@@ -61,6 +61,39 @@ async def test_server_down_is_reported_as_unreachable(models):
             await llm.json("extract", "s", "u", SCHEMA)
 
 
+async def test_a_dropped_request_is_retried(models, monkeypatch):
+    monkeypatch.setattr("ideafinder.llm.router.RETRY_DELAYS", (0, 0))
+    calls = []
+
+    def flaky(request):
+        calls.append(request)
+        if len(calls) < 3:
+            raise httpx2.RemoteProtocolError("Server disconnected without sending a response.")
+        return httpx2.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"ok": true}'}, "finish_reason": "stop"}]},
+        )
+
+    async with LLM(models, transport(flaky)) as llm:
+        result = await llm.json("extract", "s", "u", SCHEMA)
+    assert result.data == {"ok": True}
+    assert len(calls) == 3
+
+
+async def test_a_request_that_keeps_dropping_gives_up(models, monkeypatch):
+    monkeypatch.setattr("ideafinder.llm.router.RETRY_DELAYS", (0, 0))
+    calls = []
+
+    def dropped(request):
+        calls.append(request)
+        raise httpx2.RemoteProtocolError("Server disconnected without sending a response.")
+
+    async with LLM(models, transport(dropped)) as llm:
+        with pytest.raises(ServerUnreachable):
+            await llm.json("extract", "s", "u", SCHEMA)
+    assert len(calls) == 3
+
+
 async def test_unimplemented_provider_is_explained(models):
     async with LLM(models) as llm:
         with pytest.raises(ModelUnavailable, match="manual"):
