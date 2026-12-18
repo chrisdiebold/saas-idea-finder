@@ -248,31 +248,6 @@ async def test_pages(session, evidence, config):
         assert (await session.scalar(select(HeadToHead.winner))) == b.id
 
 
-
-async def test_form_errors_and_crashes_come_back_as_messages(
-    session, evidence, config, monkeypatch
-):
-    idea = await on_list(session, evidence, config)
-    here = f"http://t/ideas/{idea.id}/validation#kit"
-    transport = httpx2.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://t") as c:
-        r = await c.post(f"/ideas/{idea.id}/time-limit", data={}, headers={"referer": here})
-        assert r.status_code == 303
-        location = httpx2.URL(r.headers["location"])
-        assert location.path == f"/ideas/{idea.id}/validation" and location.fragment == "kit"
-        assert "days is missing" in location.params["error"]
-
-        async def broken(*args, **kwargs):
-            raise RuntimeError("queue is down")
-
-        monkeypatch.setattr("ideafinder.worker.defer", broken)
-        r = await c.post(f"/ideas/{idea.id}/kit", headers={"referer": here})
-        assert (
-            "Something went wrong (RuntimeError: queue is down)"
-            in httpx2.URL(r.headers["location"]).params["error"]
-        )
-
-
 async def test_pausing_closes_its_head_to_heads_and_asks_again_if_still_full(
     session, evidence, config
 ):
@@ -307,3 +282,50 @@ async def test_choices_close_once_the_list_is_back_within_the_limit(session, evi
     await h2h.decide(session, config, first.id, first.idea_a, "paused")  # now exactly 3
     assert len(await working.active_items(session)) == 3
     assert await h2h.pending(session) == []  # the second would only pause an Idea that fits
+
+
+async def test_working_list_and_validation_page_offer_the_briefing_prompt(
+    session, evidence, config
+):
+    idea = await on_list(session, evidence, config, "Alpha")
+    prompt = await session.scalar(select(Briefing.prompt_text))
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="http://t"
+    ) as c:
+        listing = (await c.get("/working")).text
+        assert f'data-copy-url="/ideas/{idea.id}/briefing/prompt.txt"' in listing
+        assert "Copy Briefing prompt" in listing and "Paste reply" in listing
+        assert (await c.get(f"/ideas/{idea.id}/briefing/prompt.txt")).text == prompt
+        v = (await c.get(f"/ideas/{idea.id}/validation")).text
+        assert 'data-copy-from="prompt"' in v and "/static/copy.js" in v
+        # No Hypothesis yet, so the Experiment form isn't offered (it would only fail).
+        assert "Save the Hypothesis and Kill criteria above first" in v
+        assert f'action="/ideas/{idea.id}/experiments"' not in v
+        other = await on_list(session, evidence, config, "Beta")
+        await session.execute(Briefing.__table__.delete().where(Briefing.idea_id == other.id))
+        await session.commit()
+        assert (await c.get(f"/ideas/{other.id}/briefing/prompt.txt")).status_code == 404
+
+
+async def test_form_errors_and_crashes_come_back_as_messages(
+    session, evidence, config, monkeypatch
+):
+    idea = await on_list(session, evidence, config)
+    here = f"http://t/ideas/{idea.id}/validation#kit"
+    transport = httpx2.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://t") as c:
+        r = await c.post(f"/ideas/{idea.id}/time-limit", data={}, headers={"referer": here})
+        assert r.status_code == 303
+        location = httpx2.URL(r.headers["location"])
+        assert location.path == f"/ideas/{idea.id}/validation" and location.fragment == "kit"
+        assert "days is missing" in location.params["error"]
+
+        async def broken(*args, **kwargs):
+            raise RuntimeError("queue is down")
+
+        monkeypatch.setattr("ideafinder.worker.defer", broken)
+        r = await c.post(f"/ideas/{idea.id}/kit", headers={"referer": here})
+        assert (
+            "Something went wrong (RuntimeError: queue is down)"
+            in httpx2.URL(r.headers["location"]).params["error"]
+        )

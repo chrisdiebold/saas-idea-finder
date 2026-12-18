@@ -39,11 +39,36 @@
     <button class="aside">Drop after research</button></form>
   <form method="post" action="/ideas/{{ idea.id }}/time-limit">
     <label class="small muted" for="days">Days per Stage</label>
-    <input id="days" name="days" type="number" min="1" max="365" value="{{ item.time_limit_days }}" style="width: 70px">
+    <input id="days" name="days" type="number" min="1" max="365" required value="{{ item.time_limit_days }}" style="width: 70px">
     <button class="quiet">Set</button></form>
 </div>
 {% if item.stage in ("researching", "validating") and not can_advance %}
-<p class="small muted">Moving on needs a passed Experiment in {{ stage_labels[item.stage] | lower }}.</p>
+<p class="small muted">To move on, record a passed Experiment in {{ stage_labels[item.stage] | lower }}
+  (<a href="#experiments">Experiments</a>).</p>
+{% endif %}
+
+<h2 id="briefing">Briefing</h2>
+{% if briefing_done %}{% set fm = briefing_done.frontmatter %}
+<p><strong>{{ {"pursue": "Pursue", "maybe": "Maybe", "skip": "Skip"}[fm.verdict] }}</strong>,
+  confidence {{ fm.confidence }} of 5{% if briefing_done.stale %} <span class="tag aside">Stale</span>{% endif %}.
+  <a href="/ideas/{{ idea.id }}/briefing">Read the Briefing</a></p>
+{% endif %}
+{% if briefing_waiting %}
+<div class="brief-step">
+  <p>{% if briefing_done %}A new version is waiting.{% else %}Start here: the Briefing researches competitors,
+    market size and the case against, and pre-fills the Hypothesis below.{% endif %}</p>
+  <ol class="small">
+    <li>Copy the prompt and paste it into claude.ai with web search on.</li>
+    <li><a href="/ideas/{{ idea.id }}/briefing#response">Paste the reply</a> back here; it's checked before it's saved.</li>
+  </ol>
+  <p><button type="button" class="go" data-copy-from="prompt" data-copy-status="copied">Copy prompt</button>
+    <a class="button" href="/ideas/{{ idea.id }}/briefing#response">Paste the reply</a>
+    <span class="small muted" id="copied" role="status"></span></p>
+  <details><summary class="small muted">Show the prompt</summary>
+    <textarea id="prompt" rows="10" readonly>{{ briefing_waiting.prompt_text }}</textarea></details>
+</div>
+{% elif not briefing_done %}
+<form method="post" action="/ideas/{{ idea.id }}/briefing/generate"><button class="go">Prepare the Briefing prompt</button></form>
 {% endif %}
 
 <h2>Hypothesis</h2>
@@ -56,7 +81,7 @@
   <p><button>Save hypothesis</button></p>
 </form>
 
-<h2>Experiments</h2>
+<h2 id="experiments">Experiments</h2>
 {% for e in experiments %}
 <div class="exp">
   <header>
@@ -86,7 +111,9 @@
 {% else %}
 <p class="muted">None yet.</p>
 {% endfor %}
-{% if item.stage != "paused" %}
+{% if item.stage != "paused" and not hypothesis %}
+<p class="small muted" style="margin-top: 14px">Save the Hypothesis and Kill criteria above first; then you can start an Experiment.</p>
+{% elif item.stage != "paused" %}
 <form method="post" action="/ideas/{{ idea.id }}/experiments" class="stack" style="margin-top: 14px">
   <h3 style="margin: 0">Start an Experiment</h3>
   <select name="type" aria-label="Type">{% for k, v in types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
@@ -137,3 +164,4 @@
 <form method="post" action="/ideas/{{ idea.id }}/kit"><button>Write it now</button></form>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="/static/copy.js" defer></script>{% endblock %}

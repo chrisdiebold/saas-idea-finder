@@ -18,6 +18,7 @@ from ideafinder.db.models import (
     Signal,
     WorkingItem,
 )
+from ideafinder.pipeline import briefing
 from ideafinder.validation import experiments as exp
 from ideafinder.validation import head_to_head as h2h
 from ideafinder.validation import leads as leads_mod
@@ -59,6 +60,13 @@ async def working_list(request: Request) -> HTMLResponse:
         ).all()
         ids = [i.id for i, _ in rows]
         hypotheses = {i: await exp.current_hypothesis(session, i) for i in ids}
+        briefings = {
+            i: (
+                await briefing.latest(session, i, "complete"),
+                await briefing.latest(session, i, "awaiting_response"),
+            )
+            for i in ids
+        }
         last_experiment = {}
         for i in ids:
             last_experiment[i] = await session.scalar(
@@ -111,6 +119,7 @@ async def working_list(request: Request) -> HTMLResponse:
             pending=pending,
             titles=titles,
             hypotheses=hypotheses,
+            briefings=briefings,
             last_experiment=last_experiment,
             lead_counts=lead_counts,
             now=now,
@@ -212,6 +221,8 @@ async def validation_page(request: Request, idea_id: int) -> HTMLResponse:
             talked_notes=talked_notes,
             leads=leads,
             kit=await latest_kit(session, idea_id),
+            briefing_done=await briefing.latest(session, idea_id, "complete"),
+            briefing_waiting=await briefing.latest(session, idea_id, "awaiting_response"),
             can_advance=item.stage in working.NEXT
             and await working.passed_in_stage(session, idea_id, item.stage),
             expired=working.is_expired(item),

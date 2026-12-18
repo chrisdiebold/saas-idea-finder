@@ -66,12 +66,32 @@
       {% if total %}Leads: {{ total }}, talked to {{ talked }}.{% endif %}
       {% if idea.seeded %}Added by you.{% endif %}
     </p>
+    {% set done, waiting = briefings[idea.id] %}
+    <div class="wl-actions">
+      {% if done %}{% set fm = done.frontmatter %}
+        <a href="/ideas/{{ idea.id }}/briefing">Briefing: {{ {"pursue": "Pursue", "maybe": "Maybe", "skip": "Skip"}[fm.verdict] }}, {{ fm.confidence }} of 5</a>{% if done.stale %} <span class="tag aside">Stale</span>{% endif %}
+      {% endif %}
+      {% if waiting %}
+        <button type="button" class="go" data-copy-url="/ideas/{{ idea.id }}/briefing/prompt.txt"
+          data-copy-status="copied-{{ idea.id }}" data-copy-fallback="/ideas/{{ idea.id }}/briefing">Copy {{ "new " if done }}Briefing prompt</button>
+        <a class="button" href="/ideas/{{ idea.id }}/briefing#response">Paste reply</a>
+        <span class="small muted" id="copied-{{ idea.id }}" role="status"></span>
+      {% elif not done %}
+        <form method="post" action="/ideas/{{ idea.id }}/briefing/generate" style="margin: 0"><button>Prepare the Briefing prompt</button></form>
+      {% endif %}
+      <a href="/ideas/{{ idea.id }}/validation">Hypothesis and Experiments</a>
+    </div>
   </li>
   {% endfor %}
 </ol>
 {% elif not paused %}
 <p class="lede">Nothing here yet. Move an Idea here from the <a href="/inbox">Inbox</a>, or
 <a href="/ideas/new">add one of your own</a>.</p>
+{% endif %}
+
+{% if n_active > active_limit and not pending %}
+<p class="flash error">The list has {{ n_active }} active Ideas but the limit is {{ active_limit }}. Pause the
+  ones you won't work on now; Paused Ideas keep their place and can be resumed.</p>
 {% endif %}
 
 {% if paused %}
@@ -88,3 +108,4 @@
 </ul>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="/static/copy.js" defer></script>{% endblock %}

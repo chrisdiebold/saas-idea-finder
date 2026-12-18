@@ -5,7 +5,7 @@ import re
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
@@ -78,6 +78,16 @@ async def _page(request, session, idea_id, *, paste: str = "", parsed=None, stat
     )
     page.status_code = status
     return page
+
+
+@router.get("/ideas/{idea_id}/briefing/prompt.txt", response_class=PlainTextResponse)
+async def prompt_text(idea_id: int) -> PlainTextResponse:
+    """The waiting prompt as plain text, for the Copy prompt buttons on the Working List."""
+    async with get_sessionmaker()() as session:
+        waiting = await briefing.latest(session, idea_id, "awaiting_response")
+    if waiting is None:
+        return PlainTextResponse("No Briefing prompt is waiting for this Idea.", status_code=404)
+    return PlainTextResponse(waiting.prompt_text)
 
 
 @router.post("/ideas/{idea_id}/briefing/generate")

@@ -62,11 +62,13 @@
              border: 1px solid #C9D0CD; background: var(--field); color: var(--ink); cursor: pointer;
              text-decoration: none; display: inline-block; line-height: 1.4; }
     button:hover, .button:hover { border-color: var(--ink); }
-    button.go { background: var(--go); border-color: var(--go); color: #fff; }
-    button.go:hover { background: #255A4C; }
+    button.go, a.button.go { background: var(--go); border-color: var(--go); color: #fff; }
+    button.go:hover, a.button.go:hover { background: #255A4C; }
     button.aside { color: var(--aside); border-color: #D9C3A4; }
     button.aside:hover { border-color: var(--aside); }
     button.quiet { border-color: transparent; background: none; color: var(--muted); padding-left: 4px; }
+    button:disabled, button:disabled:hover { opacity: 0.45; cursor: not-allowed; border-color: #C9D0CD; }
+    button.go:disabled, button.go:disabled:hover { background: var(--go); border-color: var(--go); }
     input[type=text], input[type=number], input:not([type]), select, textarea {
       font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid #C9D0CD;
       border-radius: 6px; background: var(--field); color: var(--ink); }

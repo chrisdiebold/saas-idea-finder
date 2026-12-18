@@ -73,6 +73,7 @@ briefing_for: idea-{{ idea.id }}
     <span class="muted">confidence {{ fm.confidence }} of 5</span>
     <span class="muted">version {{ done.version }}, {{ done.completed_at.strftime("%-d %b %Y") }}</span>
     {% if done.stale %}<span class="tag aside" title="The Idea gained a lot of evidence since this was written">Stale</span>{% endif %}
+    {% if idea.state == "working" %}<a class="button go" href="/ideas/{{ idea.id }}/validation">Next: Hypothesis and Experiments</a>{% endif %}
   </div>
   {% if done.stale %}
   <p class="flash error">This Briefing is Stale: the Idea has gained a lot of new evidence since it was
