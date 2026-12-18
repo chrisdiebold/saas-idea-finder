@@ -46,26 +46,33 @@ def reported(
     kind: str, title: str, describe: Callable[[dict], str | None], skip_level: str = "warning"
 ) -> Callable[[Callable[..., Awaitable[dict]]], Callable[..., Awaitable[dict]]]:
     """Record an event when the job finishes: `describe` turns its result into a sentence (None:
-    nothing worth saying). Skips and failures are recorded as warnings and errors."""
+    nothing worth saying). Skips and failures are recorded as warnings and errors.
+
+    Jobs for one Idea (an `idea_id` argument) note it in the event's details, so its page can
+    say how the job went (ideafinder.validation.kits.kit_status)."""
 
     def wrap(job: Callable[..., Awaitable[dict]]) -> Callable[..., Awaitable[dict]]:
         @functools.wraps(job)
         async def run(*args: Any, **kwargs: Any) -> dict:
             started = time.monotonic()
+            about = {"idea_id": kwargs["idea_id"]} if "idea_id" in kwargs else {}
             try:
                 result = await job(*args, **kwargs)
             except Exception as exc:
-                await events.record(kind, f"{title} failed: {type(exc).__name__}: {exc}", "error")
+                await events.record(
+                    kind, f"{title} failed: {type(exc).__name__}: {exc}", "error", details=about
+                )
                 raise
             if "skipped" in result:
-                # e.g. LM Studio is closed: say so once an hour, not every 10 minutes.
+                # e.g. LM Studio is closed: say so once an hour, not every 10 minutes. A job you
+                # asked for about one Idea always says so: its page shows the reason.
                 await events.record(
-                    kind, f"{title} skipped: {result['skipped']}", skip_level,
-                    quiet_for=timedelta(hours=1),
+                    kind, f"{title} skipped: {result['skipped']}", skip_level, details=about,
+                    quiet_for=None if about else timedelta(hours=1),
                 )  # fmt: skip
             elif message := describe(result):
                 took = duration(time.monotonic() - started)
-                await events.record(kind, f"{message} ({took})", details=result)
+                await events.record(kind, f"{message} ({took})", details={**result, **about})
             return result
 
         return run

@@ -6,10 +6,21 @@
 - a pre-sale or waitlist offer
 """
 
-from sqlalchemy import select
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ideafinder.db.models import FitProfile, Idea, Lead, Signal, ValidationKit
+from ideafinder.db.models import (
+    Event,
+    FitProfile,
+    Idea,
+    Lead,
+    Signal,
+    ValidationKit,
+    WorkerHeartbeat,
+)
 from ideafinder.llm import LLM
 from ideafinder.pipeline.briefing import strongest_quotes
 from ideafinder.validation.experiments import current_hypothesis
@@ -118,3 +129,65 @@ async def latest_kit(session: AsyncSession, idea_id: int) -> ValidationKit | Non
         .order_by(ValidationKit.generated_at.desc(), ValidationKit.id.desc())
         .limit(1)
     )
+
+
+KIT_TASK = "generate_validation_kit"
+
+
+@dataclass(frozen=True)
+class KitStatus:
+    """How the latest request for an Idea's Validation kit went, for its page.
+
+    state: "queued" (waiting for the worker), "writing", or "problem" (the last attempt failed
+    or was skipped, and no kit was written since). None when there's nothing to say."""
+
+    state: str | None
+    message: str = ""
+
+    @property
+    def busy(self) -> bool:
+        return self.state in ("queued", "writing")
+
+
+async def kit_status(session: AsyncSession, idea_id: int) -> KitStatus:
+    # Successful jobs are deleted (worker.py), so a job still in the table is waiting, running
+    # or failed; how a finished one went is in the events it recorded (worker.reported).
+    job = (
+        await session.execute(
+            text(
+                "SELECT status FROM procrastinate_jobs WHERE task_name = :task "
+                "AND args ->> 'idea_id' = :idea AND status IN ('todo', 'doing') "
+                "ORDER BY id DESC LIMIT 1"
+            ),
+            {"task": KIT_TASK, "idea": str(idea_id)},
+        )
+    ).scalar()
+    if job == "doing":
+        return KitStatus("writing", "The Validation kit is being written now.")
+    if job == "todo":
+        from ideafinder.status import HEARTBEAT_FRESH
+
+        seen = await session.scalar(
+            select(WorkerHeartbeat.last_seen).where(WorkerHeartbeat.queue == "model")
+        )
+        if seen is None or datetime.now(UTC) - seen >= HEARTBEAT_FRESH:
+            return KitStatus(
+                "queued",
+                "Queued, but the model worker isn't running, so nothing is writing it. "
+                "Start the app with make run (or ideafinder up) and it will be written.",
+            )
+        return KitStatus("queued", "Queued; the worker will write it after its current job.")
+
+    last = await session.scalar(
+        select(Event)
+        .where(Event.kind == "validation", Event.details["idea_id"].as_integer() == idea_id)
+        .order_by(Event.at.desc(), Event.id.desc())
+        .limit(1)
+    )
+    if last is None or last.level == "info":
+        return KitStatus(None)
+    kit = await latest_kit(session, idea_id)
+    if kit is not None and kit.generated_at >= last.at:
+        return KitStatus(None)
+    reason = last.message.rstrip(".")
+    return KitStatus("problem", f"{reason}. Nothing was written; try again.")

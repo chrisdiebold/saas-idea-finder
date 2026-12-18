@@ -144,6 +144,11 @@
 {% endfor %}
 
 <h2 id="kit">Validation kit</h2>
+{% if kit_job.state %}
+<p class="job job-{{ kit_job.state }}" id="kit-status" role="status"
+   {% if kit_job.busy %}data-poll="/ideas/{{ idea.id }}/kit/status" data-state="{{ kit_job.state }}"{% endif %}>
+  {{ kit_job.message }}</p>
+{% endif %}
 {% if kit %}{% set k = kit.content %}
 <div class="kit">
   <p class="small muted">Written {{ kit.generated_at.strftime("%-d %b %Y") }}.</p>
@@ -154,14 +159,50 @@
   <p style="font-size: 20px; font-weight: 650; margin-bottom: 2px">{{ k.landing_page.headline }}</p>
   <p>{{ k.landing_page.subheadline }}</p>
   <ul>{% for b in k.landing_page.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
-  <p><span class="button">{{ k.landing_page.call_to_action }}</span></p>
+  <p><span class="small muted">Button:</span> <span class="cta-preview">{{ k.landing_page.call_to_action }}</span></p>
   <h3>{{ "Pre-sale offer" if k.offer.kind == "pre_sale" else "Waitlist offer" }}</h3>
   <p>{{ k.offer.text }}</p>
 </div>
-<form method="post" action="/ideas/{{ idea.id }}/kit"><button class="quiet">Write a new version</button></form>
+{% if not kit_job.busy %}
+<form method="post" action="/ideas/{{ idea.id }}/kit"><button class="quiet">{{ "Try again" if kit_job.state == "problem" else "Write a new version" }}</button></form>
+{% endif %}
 {% else %}
-<p class="muted">Written when the Idea reaches Validating.</p>
-<form method="post" action="/ideas/{{ idea.id }}/kit"><button>Write it now</button></form>
+{% if not kit_job.state %}<p class="muted">Written when the Idea reaches Validating.</p>{% endif %}
+{% if not kit_job.busy %}
+<form method="post" action="/ideas/{{ idea.id }}/kit"><button>{{ "Try again" if kit_job.state == "problem" else "Write it now" }}</button></form>
+{% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/copy.js" defer></script>{% endblock %}
+{% block scripts %}
+<script src="/static/copy.js" defer></script>
+<script>
+  // While the kit is queued or being written, check every few seconds. When that changes, reload
+  // to show it, unless you've typed in a form here (the reload would lose it).
+  (() => {
+    const status = document.getElementById("kit-status");
+    if (!status?.dataset.poll) return;
+    let typed = false;
+    document.addEventListener("input", () => { typed = true; });
+    const check = async () => {
+      try {
+        const now = await (await fetch(status.dataset.poll)).json();
+        if (now.state !== status.dataset.state) {
+          if (!typed) {
+            // Drop any old ?msg=, land on the kit, and load the page again.
+            if (window.location.search) window.location.replace(`${window.location.pathname}#kit`);
+            else { window.location.hash = "kit"; window.location.reload(); }
+            return;
+          }
+          status.textContent = now.state === "problem"
+            ? "The Validation kit couldn't be written. Reload the page to see why (save what you're typing first)."
+            : "The Validation kit is ready. Reload the page to see it (save what you're typing first).";
+          return;
+        }
+        status.textContent = now.message;
+      } catch { /* the app is restarting: try again next time */ }
+      setTimeout(check, 4000);
+    };
+    setTimeout(check, 4000);
+  })();
+</script>
+{% endblock %}

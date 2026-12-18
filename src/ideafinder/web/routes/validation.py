@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 
 from ideafinder.db.engine import get_sessionmaker
@@ -23,7 +23,7 @@ from ideafinder.validation import experiments as exp
 from ideafinder.validation import head_to_head as h2h
 from ideafinder.validation import leads as leads_mod
 from ideafinder.validation import working
-from ideafinder.validation.kits import latest_kit
+from ideafinder.validation.kits import kit_status, latest_kit
 from ideafinder.web.routes.ideas import _config, render
 from ideafinder.web.templating import with_message
 
@@ -221,6 +221,7 @@ async def validation_page(request: Request, idea_id: int) -> HTMLResponse:
             talked_notes=talked_notes,
             leads=leads,
             kit=await latest_kit(session, idea_id),
+            kit_job=await kit_status(session, idea_id),
             briefing_done=await briefing.latest(session, idea_id, "complete"),
             briefing_waiting=await briefing.latest(session, idea_id, "awaiting_response"),
             can_advance=item.stage in working.NEXT
@@ -255,10 +256,7 @@ async def change_stage(
                         await leads_mod.find_leads(session, idea_id)
                         await defer("write_lead_openers", idea_id=idea_id)
                     await defer("generate_validation_kit", idea_id=idea_id)
-                    return _go(
-                        here,
-                        "Now Validating. The Validation kit is being written in the background.",
-                    )
+                    return _go(here, "Now Validating. The Validation kit is queued; see below.")
                 return _go(here, f"Now {working.STAGE_LABELS[item.stage]}.")
             if action == "pause":
                 await working.pause(session, idea_id, config.validation)
@@ -384,8 +382,16 @@ async def update_lead(
 async def regenerate_kit(idea_id: int) -> RedirectResponse:
     from ideafinder.worker import defer
 
+    async with get_sessionmaker()() as session:
+        if (await kit_status(session, idea_id)).busy:
+            return _go(f"/ideas/{idea_id}/validation#kit", "The Validation kit is already queued.")
     await defer("generate_validation_kit", idea_id=idea_id)
-    return _go(
-        f"/ideas/{idea_id}/validation#kit",
-        "The Validation kit is being written; refresh in a minute.",
-    )
+    return _go(f"/ideas/{idea_id}/validation#kit", "Validation kit queued.")
+
+
+@router.get("/ideas/{idea_id}/kit/status")
+async def kit_job_status(idea_id: int) -> JSONResponse:
+    """For the Validation page to follow a queued kit until it's written."""
+    async with get_sessionmaker()() as session:
+        status = await kit_status(session, idea_id)
+    return JSONResponse({"state": status.state, "message": status.message})
