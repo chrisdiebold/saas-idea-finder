@@ -125,14 +125,13 @@ async def working_list(request: Request) -> HTMLResponse:
 # --- Head-to-heads --------------------------------------------------------------------------
 
 
-@router.get("/head-to-head/{h2h_id}", response_class=HTMLResponse)
-async def head_to_head_page(request: Request, h2h_id: int) -> HTMLResponse:
+@router.get("/head-to-head/{h2h_id}", response_class=HTMLResponse, response_model=None)
+async def head_to_head_page(request: Request, h2h_id: int) -> HTMLResponse | RedirectResponse:
     async with get_sessionmaker()() as session:
         match = await session.get(HeadToHead, h2h_id)
         if match is None:
-            page = await render(request, session, "missing.html", what="No such Head-to-head.")
-            page.status_code = 404
-            return page
+            # Closed because one side was paused or archived, or the list is no longer full.
+            return _go("/working", "That choice no longer applies, so it was closed.")
         sides = []
         for idea_id in (match.idea_a, match.idea_b):
             idea = await session.get(Idea, idea_id)
@@ -251,7 +250,7 @@ async def change_stage(
                     )
                 return _go(here, f"Now {working.STAGE_LABELS[item.stage]}.")
             if action == "pause":
-                await working.pause(session, idea_id)
+                await working.pause(session, idea_id, config.validation)
                 return _go(here, "Paused. It no longer counts toward the Active limit.")
             if action == "resume":
                 await working.resume(session, idea_id, config.validation)

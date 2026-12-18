@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ideafinder.config import ScoringConfig
 from ideafinder.db.models import HeadToHead, WorkingItem
-from ideafinder.validation.working import WorkingListError, active_items, pause
+from ideafinder.validation.working import WorkingListError, active_items, get_item, pause
 
 PERIODIC_EVERY_DAYS = 7
 
@@ -64,8 +64,8 @@ async def decide(
     await _rank_ahead(session, winner_id, loser_id)
     h2h.winner, h2h.loser_action, h2h.decided_at = winner_id, loser_action, datetime.now(UTC)
     await session.commit()
-    if loser_action == "paused":
-        await pause(session, loser_id)
+    if loser_action == "paused" and (await get_item(session, loser_id)).stage != "paused":
+        await pause(session, loser_id, config.validation)
     elif loser_action == "archived":
         await review(session, config, loser_id, "archive", reason or "dropped_after_research")
     return h2h

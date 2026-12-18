@@ -76,7 +76,7 @@ async def review(
         await join(session, idea, config.validation)
     elif to == "archive":
         if idea.state == "working":
-            await leave(session, idea_id)
+            await leave(session, idea_id, config.validation)
         idea.state, idea.archive_reason = "archived", reason
         record(
             session,

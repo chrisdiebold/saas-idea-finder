@@ -88,19 +88,57 @@ async def join(session: AsyncSession, idea: Idea, rules: ValidationRules) -> Wor
     return item
 
 
-async def leave(session: AsyncSession, idea_id: int) -> None:
+async def leave(session: AsyncSession, idea_id: int, rules: ValidationRules | None = None) -> None:
     """The Idea left the Working List (archived or merged): drop its place and open choices."""
     item = await session.get(WorkingItem, idea_id)
     if item is not None:
         await session.delete(item)
-    pending = await session.scalars(
-        select(HeadToHead).where(
-            HeadToHead.winner.is_(None),
-            (HeadToHead.idea_a == idea_id) | (HeadToHead.idea_b == idea_id),
+    await _close_open_choices(session, idea_id, rules)
+
+
+async def _close_open_choices(
+    session: AsyncSession, idea_id: int, rules: ValidationRules | None
+) -> None:
+    """Drop undecided Head-to-heads involving an Idea that no longer competes for time. An Idea
+    that was waiting on one to stay is asked about again if the list is still full (needs
+    `rules`), so it isn't left over the Active limit with nothing to decide."""
+    pending = (
+        await session.scalars(
+            select(HeadToHead).where(
+                HeadToHead.winner.is_(None),
+                (HeadToHead.idea_a == idea_id) | (HeadToHead.idea_b == idea_id),
+            )
         )
-    )
-    for h in pending.all():
+    ).all()
+    waiting = [h.idea_b if h.idea_a == idea_id else h.idea_a for h in pending]
+    waiting = [other for h, other in zip(pending, waiting, strict=True) if h.trigger == "full_list"]
+    for h in pending:
         await session.delete(h)
+    if rules is None:
+        return
+    await session.flush()
+    if len(await active_items(session)) <= rules.active_limit:
+        # Back within the limit: every "list is full" choice is moot, and deciding one would
+        # only pause an Idea that now fits.
+        for h in (
+            await session.scalars(
+                select(HeadToHead).where(
+                    HeadToHead.winner.is_(None), HeadToHead.trigger == "full_list"
+                )
+            )
+        ).all():
+            await session.delete(h)
+        return
+    for other in waiting:
+        item = await session.get(WorkingItem, other)
+        open_choice = await session.scalar(
+            select(HeadToHead.id).where(
+                HeadToHead.winner.is_(None),
+                (HeadToHead.idea_a == other) | (HeadToHead.idea_b == other),
+            )
+        )
+        if item is not None and item.stage in ACTIVE and open_choice is None:
+            await _start_head_to_head_if_full(session, item, rules)
 
 
 async def passed_in_stage(session: AsyncSession, idea_id: int, stage: str) -> bool:
@@ -131,11 +169,15 @@ async def advance(session: AsyncSession, idea_id: int) -> WorkingItem:
     return item
 
 
-async def pause(session: AsyncSession, idea_id: int) -> WorkingItem:
+async def pause(
+    session: AsyncSession, idea_id: int, rules: ValidationRules | None = None
+) -> WorkingItem:
     item = await get_item(session, idea_id)
     if item.stage == "paused":
         raise WorkingListError("It's already Paused")
     item.paused_from, item.stage = item.stage, "paused"
+    await session.flush()
+    await _close_open_choices(session, idea_id, rules)  # Paused Ideas don't count toward it
     await session.commit()
     return item
 

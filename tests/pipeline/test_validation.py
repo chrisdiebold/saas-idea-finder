@@ -271,3 +271,39 @@ async def test_form_errors_and_crashes_come_back_as_messages(
             "Something went wrong (RuntimeError: queue is down)"
             in httpx2.URL(r.headers["location"]).params["error"]
         )
+
+
+async def test_pausing_closes_its_head_to_heads_and_asks_again_if_still_full(
+    session, evidence, config
+):
+    ideas = [await on_list(session, evidence, config, f"I{i}") for i in range(3)]
+    fourth = await on_list(session, evidence, config, "Fourth")
+    fifth = await on_list(session, evidence, config, "Fifth")  # paired with Fourth, the lowest
+    first, second = await h2h.pending(session)
+    assert (first.idea_a, first.idea_b) == (fourth.id, ideas[2].id)
+    assert (second.idea_a, second.idea_b) == (fifth.id, fourth.id)
+
+    # Keeping I2 pauses Fourth, so Fifth's Head-to-head against Fourth is moot; Fifth is asked
+    # about again against the lowest-priority Idea still active.
+    await h2h.decide(session, config, first.id, ideas[2].id, "paused")
+    [again] = await h2h.pending(session)
+    assert again.idea_a == fifth.id and again.idea_b in {i.id for i in ideas}
+    await h2h.decide(session, config, again.id, fifth.id, "paused")
+    assert await h2h.pending(session) == []
+    assert len(await working.active_items(session)) == 3
+
+
+async def test_choices_close_once_the_list_is_back_within_the_limit(session, evidence, config):
+    """Ideas added one after another while full each start a Head-to-head; deciding the first
+    ones brings the list back to the limit, and the rest would only pause Ideas that fit."""
+    for i in range(3):
+        await on_list(session, evidence, config, f"I{i}")
+    await on_list(session, evidence, config, "Fourth")
+    await on_list(session, evidence, config, "Fifth")
+    first, second = await h2h.pending(session)
+    i0 = await session.scalar(select(Idea).where(Idea.title == "I0"))
+    await working.pause(session, i0.id, config.validation)  # by hand: 4 active, still one over
+    assert len(await h2h.pending(session)) == 2
+    await h2h.decide(session, config, first.id, first.idea_a, "paused")  # now exactly 3
+    assert len(await working.active_items(session)) == 3
+    assert await h2h.pending(session) == []  # the second would only pause an Idea that fits
