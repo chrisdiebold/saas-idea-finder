@@ -246,3 +246,28 @@ async def test_pages(session, evidence, config):
         r = await c.post(f"/ideas/{a.id}/stage", data={"action": "pause"})
         assert "Paused" in httpx2.URL(r.headers["location"]).params["msg"]
         assert (await session.scalar(select(HeadToHead.winner))) == b.id
+
+
+
+async def test_form_errors_and_crashes_come_back_as_messages(
+    session, evidence, config, monkeypatch
+):
+    idea = await on_list(session, evidence, config)
+    here = f"http://t/ideas/{idea.id}/validation#kit"
+    transport = httpx2.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://t") as c:
+        r = await c.post(f"/ideas/{idea.id}/time-limit", data={}, headers={"referer": here})
+        assert r.status_code == 303
+        location = httpx2.URL(r.headers["location"])
+        assert location.path == f"/ideas/{idea.id}/validation" and location.fragment == "kit"
+        assert "days is missing" in location.params["error"]
+
+        async def broken(*args, **kwargs):
+            raise RuntimeError("queue is down")
+
+        monkeypatch.setattr("ideafinder.worker.defer", broken)
+        r = await c.post(f"/ideas/{idea.id}/kit", headers={"referer": here})
+        assert (
+            "Something went wrong (RuntimeError: queue is down)"
+            in httpx2.URL(r.headers["location"]).params["error"]
+        )

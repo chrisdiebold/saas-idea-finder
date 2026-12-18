@@ -51,7 +51,10 @@ ACTION_LABELS = {
 def with_message(path: str, message: str | None = None, error: str | None = None) -> str:
     """A redirect target that shows a one-line message on the next page."""
     params = {k: v for k, v in (("msg", message), ("error", error)) if v}
-    return f"{path}{'&' if '?' in path else '?'}{urlencode(params)}" if params else path
+    if not params:
+        return path
+    path, hash_, fragment = path.partition("#")  # the query goes before any #fragment
+    return f"{path}{'&' if '?' in path else '?'}{urlencode(params)}{hash_}{fragment}"
 
 
 templates.env.globals.update(

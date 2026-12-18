@@ -18,3 +18,13 @@ def test_healthz_reports_problems(use_settings):
     body = TestClient(app).get("/healthz").json()
     assert body["ok"] is False
     assert body["database"]["reachable"] is False
+
+
+def test_messages_go_before_a_fragment():
+    from ideafinder.web.templating import with_message
+
+    assert (
+        with_message("/ideas/1/validation#leads", "Added") == "/ideas/1/validation?msg=Added#leads"
+    )
+    assert with_message("/a?x=1", error="No") == "/a?x=1&error=No"
+    assert with_message("/a") == "/a"
