@@ -450,11 +450,10 @@ async def rank_now(back: Annotated[str, Form()] = "/inbox") -> RedirectResponse:
     """Queue a ranking run (score, fit, publish, summaries, proposals) for the worker."""
     from ideafinder.worker import defer
 
-    await defer("rank_ideas", timestamp=int(time.time()))
-    return RedirectResponse(
-        with_message(
-            _back(back, "/inbox"),
-            "Ranking queued. The worker runs it next; refresh in a minute or two.",
-        ),
-        status_code=303,
+    queued = await defer("rank_ideas", timestamp=int(time.time()))
+    message = (
+        "Ranking queued. The worker runs it next; refresh in a minute or two."
+        if queued
+        else "Ranking is already queued; refresh in a minute or two."
     )
+    return RedirectResponse(with_message(_back(back, "/inbox"), message), status_code=303)

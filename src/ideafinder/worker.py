@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
-from procrastinate import App, PsycopgConnector
+from procrastinate import App, PsycopgConnector, exceptions, jobs
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -262,12 +262,21 @@ async def generate_validation_kit(idea_id: int) -> dict:
     return {"kit": kit.id}
 
 
-async def defer(task_name: str, **kwargs) -> None:
-    """Queue a job from outside a worker (the web app). Uses its own connection, since the web
-    app may share a process with a running worker (`ideafinder up`)."""
-    deferrer = app.with_connector(PsycopgConnector(conninfo=get_settings().database_url))
-    async with deferrer.open_async():
-        await deferrer.configure_task(task_name).defer_async(**kwargs)
+async def defer(task_name: str, **kwargs) -> bool:
+    """Queue a job from outside a worker (the web app). False if an identical job (same
+    queueing lock) is already waiting, which is fine: it will do the work.
+
+    Uses its own connection, since the web app may share a process with a running worker
+    (`ideafinder up`) or run without one (`ideafinder web`). The task's queue and locks come
+    from its definition; only the connection differs."""
+    job = app.configure_task(task_name).job
+    queue = App(connector=PsycopgConnector(conninfo=get_settings().database_url))
+    async with queue.open_async():
+        try:
+            await jobs.JobDeferrer(job=job, job_manager=queue.job_manager).defer_async(**kwargs)
+        except exceptions.AlreadyEnqueued:
+            return False
+    return True
 
 
 @app.periodic(cron="0 6 * * *", periodic_id="daily")
